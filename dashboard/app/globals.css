@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0e1116;
+  --bg-2: #0b0e13;
+  --panel: #11161e;
+  --panel-2: #141b25;
+  --border: #1e2530;
+  --border-strong: #2a3342;
+  --text: #e6edf3;
+  --muted: #8b97a8;
+  --muted-2: #5c6675;
+  --font-data: "JetBrains Mono", ui-monospace, "Cascadia Code", "Consolas",
+    monospace;
+  --font-display: "Space Mono", var(--font-data);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-data);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Faint grid for depth — like a control-room backdrop. */
+.bg-grid {
+  background-image: linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.022) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Film grain via SVG fractal noise, fixed over the whole viewport. */
+.bg-grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* A slow vertical glow sweep behind the header — subtle "alive" signal. */
+.glow-top {
+  background: radial-gradient(
+    900px 280px at 78% -120px,
+    rgba(45, 212, 191, 0.08),
+    transparent 60%
+  );
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #222b38;
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2c3850;
+}
+
+/* Selection + focus tuned to the teal accent. */
+::selection {
+  background: rgba(45, 212, 191, 0.25);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+}
+
+.hairline {
+  border-width: 1px;
+  border-style: solid;
+}

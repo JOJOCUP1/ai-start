@@ -1,0 +1,68 @@
+# Agent Trust Runtime — local self-host stack.
+#
+#   cd docker && docker compose up --build
+#
+# Engine:   http://localhost:8000  (docs at /docs)
+# MinIO:    http://localhost:9001  (console; user/pass atr/atrsecret)
+# Ollama:   http://localhost:11434 (judge model lives here from M4)
+#
+# The dashboard (M2) will be added as another service here.
+name: agent-trust-runtime
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: atr
+      POSTGRES_PASSWORD: atr
+      POSTGRES_DB: atr
+    ports: ["5432:5432"]
+    volumes: ["atr_pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atr"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  # S3-compatible object store for large action payloads (used from M2+).
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: atr
+      MINIO_ROOT_PASSWORD: atrsecret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["atr_minio:/data"]
+
+  # Local LLM judge (semantic guard, M4). No external API calls — privacy-first.
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["11434:11434"]
+    volumes: ["atr_ollama:/root/.ollama"]
+
+  engine:
+    build:
+      context: ..
+      dockerfile: docker/engine.Dockerfile
+    environment:
+      ATR_MODE: shadow
+      ATR_DATABASE_URL: postgresql+psycopg://atr:atr@postgres:5432/atr
+      ATR_REDIS_URL: redis://redis:6379/0
+      ATR_POLICY_FILE: /app/policies/default.yaml
+      ATR_HOST: 0.0.0.0
+      ATR_PORT: "8000"
+    ports: ["8000:8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+volumes:
+  atr_pg:
+  atr_minio:
+  atr_ollama:

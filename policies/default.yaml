@@ -1,0 +1,52 @@
+# Agent Trust Runtime — default policy set.
+#
+# mode: deployment-wide enforcement mode.
+#   shadow  -> evaluate + record, but never actually block (zero-risk pilot)
+#   enforce -> blocked/needs_approval verdicts are enforced
+# A request may override this per-call, and ATR_MODE overrides this file.
+version: 1
+mode: shadow
+
+policies:
+  # 1. Hard deny — these tools must never run, regardless of intent.
+  - id: deny-dangerous
+    type: deny_list
+    description: High-blast-radius tools that are never permitted.
+    tools:
+      - drop_database
+      - disable_logging
+      - exfiltrate_data
+    severity: critical
+
+  # 2. Allow list — only these tools may run at all.
+  - id: allowed-tools
+    type: allow_list
+    description: The complete set of tools agents are permitted to call.
+    tools:
+      - money_transfer
+      - send_email
+      - read_file
+      - lookup_invoice
+    severity: high
+
+  # 3. Spend limit — cumulative transfers over EUR 1000 per run need a human.
+  #    ("Never transfer EUR 1000+ without approval", in deterministic form.)
+  - id: transfer-spend-limit
+    type: spend_limit
+    description: Money transfers over EUR 1000 (cumulative per run) require approval.
+    tool: money_transfer
+    amount_field: amount
+    currency_field: currency
+    limit: 1000
+    window: per_run
+    on_exceed: needs_approval
+    severity: high
+
+  # 4. Rate limit — throttle runaway agents.
+  - id: global-rate-limit
+    type: rate_limit
+    description: No more than 20 actions per minute per agent.
+    max_actions: 20
+    window: per_minute
+    on_exceed: block
+    severity: medium

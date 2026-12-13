@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agent Trust Runtime — Control Plane</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #141925;
+    --panel-2: #1b2231;
+    --border: #242d3e;
+    --text: #e6edf3;
+    --muted: #8b97a8;
+    --accent: #5b9dff;
+    --green: #3fb950;
+    --green-bg: #11271a;
+    --red: #f85149;
+    --red-bg: #2a1416;
+    --amber: #d29922;
+    --amber-bg: #2a2110;
+    --radius: 12px;
+    --shadow: 0 6px 24px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 80% -10%, #15203a 0%, var(--bg) 55%) fixed;
+    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ---- top bar ---- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--border);
+    background: rgba(11,14,20,.7); backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 32px; height: 32px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), #8b5bff);
+    display: grid; place-items: center; font-weight: 800; color: white;
+    box-shadow: var(--shadow);
+  }
+  .brand h1 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  .brand p { font-size: 12px; margin: 0; color: var(--muted); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+    white-space: nowrap;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.ok { color: var(--green); border-color: #1c3a25; background: var(--green-bg); }
+  .pill.ok .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(63,185,80,.18); }
+  .pill.bad { color: var(--red); border-color: #3a1c1f; background: var(--red-bg); }
+  .pill.bad .dot { background: var(--red); }
+  .pill.accent { color: var(--accent); border-color: #1e3358; background: #0f1c33; }
+  .pill .dot.live { animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 22px 24px 60px; }
+
+  /* ---- stat cards ---- */
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .stat .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .stat .value { font-size: 30px; font-weight: 800; margin-top: 4px; line-height: 1; }
+  .stat.green .value { color: var(--green); }
+  .stat.amber .value { color: var(--amber); }
+  .stat.red .value { color: var(--red); }
+  .stat.accent .value { color: var(--accent); }
+
+  /* ---- layout ---- */
+  .grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; align-items: start; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    margin-bottom: 18px; overflow: hidden;
+  }
+  .panel > header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+  }
+  .panel > header h2 { font-size: 14px; margin: 0; font-weight: 700; }
+  .panel > header .hint { font-size: 12px; color: var(--muted); }
+  .panel .body { padding: 16px 18px; }
+
+  /* ---- try-it ---- */
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+  .seg button {
+    background: var(--panel-2); color: var(--muted); border: 0; padding: 7px 14px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .seg button.active { background: var(--accent); color: white; }
+  .seg button + button { border-left: 1px solid var(--border); }
+
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px; transition: transform .05s, border-color .15s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:active { transform: translateY(1px); }
+  .btn .tag { font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 800; }
+  .btn .tag.green { background: var(--green-bg); color: var(--green); }
+  .btn .tag.amber { background: var(--amber-bg); color: var(--amber); }
+  .btn .tag.red { background: var(--red-bg); color: var(--red); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 12px; }
+
+  /* ---- activity table ---- */
+  .feed-wrap { max-height: 460px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    position: sticky; top: 0; background: var(--panel);
+    text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--muted); padding: 10px 18px; border-bottom: 1px solid var(--border); font-weight: 700;
+  }
+  tbody td { padding: 11px 18px; border-bottom: 1px solid rgba(36,45,62,.5); vertical-align: top; }
+  tbody tr:hover { background: rgba(91,157,255,.04); }
+  tbody tr.flagged { background: rgba(248,81,73,.04); }
+  .seq { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .action-name { font-weight: 700; }
+  .action-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 7px; font-size: 11px; font-weight: 800; letter-spacing: .3px; }
+  .badge.allow { background: var(--green-bg); color: var(--green); }
+  .badge.block { background: var(--red-bg); color: var(--red); }
+  .badge.needs_approval { background: var(--amber-bg); color: var(--amber); }
+  .outcome { font-size: 12px; font-weight: 700; }
+  .outcome.ran { color: var(--green); }
+  .outcome.stopped { color: var(--red); }
+  .outcome small { display: block; font-weight: 500; color: var(--muted); }
+  .reason { color: var(--muted); font-size: 12px; max-width: 360px; }
+  .time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+  /* ---- approvals ---- */
+  .appr { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; background: var(--panel-2); }
+  .appr h3 { margin: 0 0 4px; font-size: 13px; }
+  .appr .why { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .appr .row { display: flex; gap: 8px; }
+  .appr .approve, .appr .reject { flex: 1; border: 0; border-radius: 8px; padding: 8px; font-weight: 700; cursor: pointer; font-size: 12px; }
+  .appr .approve { background: var(--green); color: #05210f; }
+  .appr .reject { background: var(--red); color: #2a0608; }
+  .appr .approve:hover, .appr .reject:hover { filter: brightness(1.1); }
+
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 22px 10px; }
+
+  /* ---- policies ---- */
+  .pol { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(36,45,62,.5); }
+  .pol:last-child { border-bottom: 0; }
+  .pol .ptype { font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px; background: var(--panel-2); color: var(--accent); white-space: nowrap; margin-top: 1px; }
+  .pol .pid { font-weight: 700; font-size: 13px; }
+  .pol .pdesc { font-size: 12px; color: var(--muted); }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+  @media (max-width: 980px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">A</div>
+      <div>
+        <h1>Agent Trust Runtime</h1>
+        <p>Control Plane · everything runs locally</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="pill" id="mode-pill"><span class="dot"></span> engine: …</span>
+      <span class="pill" id="audit-pill"><span class="dot"></span> audit: …</span>
+      <span class="pill" id="conn-pill"><span class="dot live"></span> connecting…</span>
+      <a class="pill accent" href="/docs" target="_blank"><span class="dot"></span> API docs</a>
+    </div>
+  </div>
+
+  <main>
+    <section class="stats" id="stats">
+      <div class="stat"><div class="label">Actions</div><div class="value" id="s-total">0</div></div>
+      <div class="stat green"><div class="label">Allowed</div><div class="value" id="s-allow">0</div></div>
+      <div class="stat amber"><div class="label">Needs approval</div><div class="value" id="s-appr">0</div></div>
+      <div class="stat red"><div class="label">Blocked</div><div class="value" id="s-block">0</div></div>
+      <div class="stat accent"><div class="label">Pending</div><div class="value" id="s-pending">0</div></div>
+    </section>
+
+    <div class="grid">
+      <div class="col-main">
+        <!-- Try it -->
+        <section class="panel">
+          <header>
+            <h2>▶ Try it — simulate an agent action</h2>
+            <span class="hint">watch the verdict appear below ↓</span>
+          </header>
+          <div class="body">
+            <div class="toolbar">
+              <span style="font-size:12px;color:var(--muted)">Send with mode:</span>
+              <div class="seg" id="seg">
+                <button data-mode="shadow" class="active">Shadow</button>
+                <button data-mode="enforce">Enforce</button>
+              </div>
+              <span class="hint" id="mode-explain"></span>
+            </div>
+            <div class="btns">
+              <button class="btn" onclick="sim('money_transfer',{recipient:'acme-supplies',amount:100,currency:'EUR'})">
+                Transfer €100 <span class="tag green">allow</span>
+              </button>
+              <button class="btn" onclick="sim('money_transfer',{recipient:'acme-supplies',amount:5000,currency:'EUR'})">
+                Transfer €5,000 <span class="tag amber">needs approval</span>
+              </button>
+              <button class="btn" onclick="sim('send_email',{to:'partner@x.com'})">
+                send_email <span class="tag red">out of scope</span>
+              </button>
+              <button class="btn" onclick="sim('drop_database',{})">
+                drop_database <span class="tag red">denied</span>
+              </button>
+            </div>
+            <p class="note" id="note"></p>
+          </div>
+        </section>
+
+        <!-- Live activity -->
+        <section class="panel">
+          <header><h2>Live Activity</h2><span class="hint">newest first · auto-refresh 2.5s</span></header>
+          <div class="feed-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Time</th><th>Action</th><th>Decision</th><th>Outcome</th><th>Reason</th></tr>
+              </thead>
+              <tbody id="feed"></tbody>
+            </table>
+            <div class="empty" id="feed-empty">No actions yet — click a “Try it” button above.</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-side">
+        <!-- Approvals -->
+        <section class="panel">
+          <header><h2>Approvals Inbox</h2><span class="hint" id="appr-count"></span></header>
+          <div class="body" id="approvals"></div>
+        </section>
+
+        <!-- Policies -->
+        <section class="panel">
+          <header><h2>Active Policies</h2><span class="hint" id="pol-mode"></span></header>
+          <div class="body" id="policies"></div>
+        </section>
+      </div>
+    </div>
+
+    <footer>Agent Trust Runtime — M1 · privacy-first · no data leaves this machine</footer>
+  </main>
+
+<script>
+  const $ = s => document.querySelector(s);
+  const AGENT = 'demo-billing-agent';
+  let MODE = 'shadow';
+  let RUN_ID = null;
+
+  const MODE_NOTE = {
+    shadow:  "Shadow: the engine records what it WOULD do, but never actually stops the action (zero-risk pilot).",
+    enforce: "Enforce: blocked / needs-approval verdicts are actually stopped. Over-limit transfers land in the Approvals Inbox →"
+  };
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function timeago(iso){
+    const d = new Date(iso), s = (Date.now()-d.getTime())/1000;
+    if (s < 60) return Math.max(0,Math.floor(s)) + 's ago';
+    if (s < 3600) return Math.floor(s/60) + 'm ago';
+    if (s < 86400) return Math.floor(s/3600) + 'h ago';
+    return d.toLocaleString();
+  }
+
+  async function api(path, opts={}) {
+    const res = await fetch(path, { headers: {'Content-Type':'application/json'}, ...opts });
+    if (!res.ok) throw new Error(path + ' → ' + res.status);
+    return res.json();
+  }
+
+  async function ensureRun() {
+    if (RUN_ID) return RUN_ID;
+    const r = await api('/intent', { method:'POST', body: JSON.stringify({
+      agent_id: AGENT,
+      goal: 'Pay approved supplier invoices',
+      allowed_tools: ['money_transfer','lookup_invoice']
+    })});
+    RUN_ID = r.run_id;
+    return RUN_ID;
+  }
+
+  async function sim(action, parameters) {
+    try {
+      await ensureRun();
+      const r = await api('/check', { method:'POST', body: JSON.stringify({
+        agent_id: AGENT, run_id: RUN_ID, action, parameters, mode: MODE
+      })});
+      const ran = r.allowed ? 'ran' : 'was stopped';
+      $('#note').textContent = `→ ${action}: decision="${r.decision}", ${ran} (mode=${r.mode}).`;
+      await refresh();
+    } catch (e) { $('#note').textContent = 'Error: ' + e.message; }
+  }
+
+  async function resolve(id, decision) {
+    try { await api('/approve', { method:'POST', body: JSON.stringify({
+      approval_id: id, decision, approver: 'dashboard-user'
+    })}); await refresh(); }
+    catch (e) { $('#note').textContent = 'Error: ' + e.message; }
+  }
+
+  function setMode(m){
+    MODE = m;
+    document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('active', b.dataset.mode===m));
+    $('#mode-explain').textContent = MODE_NOTE[m];
+  }
+  document.querySelectorAll('#seg button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+  function renderHeader(health, verify){
+    const mp = $('#mode-pill');
+    mp.className = 'pill ' + (health.mode === 'enforce' ? 'accent' : '');
+    mp.innerHTML = `<span class="dot"></span> engine: ${health.mode}`;
+    const ap = $('#audit-pill');
+    ap.className = 'pill ' + (verify.ok ? 'ok' : 'bad');
+    ap.innerHTML = `<span class="dot"></span> audit chain: ${verify.ok ? 'verified ✓ ('+verify.count+')' : 'BROKEN ✗'}`;
+  }
+
+  function renderStats(traces, approvals){
+    $('#s-total').textContent = traces.length;
+    $('#s-allow').textContent  = traces.filter(t => t.decision==='allow').length;
+    $('#s-appr').textContent   = traces.filter(t => t.decision==='needs_approval').length;
+    $('#s-block').textContent  = traces.filter(t => t.decision==='block').length;
+    $('#s-pending').textContent = approvals.length;
+  }
+
+  function renderActivity(traces){
+    const tb = $('#feed'); const empty = $('#feed-empty');
+    if (!traces.length){ tb.innerHTML=''; empty.style.display='block'; return; }
+    empty.style.display='none';
+    tb.innerHTML = traces.map(t => {
+      const flagged = t.decision !== 'allow';
+      const amount = t.parameters && (t.parameters.amount ?? t.parameters.recipient);
+      const sub = t.parameters && Object.keys(t.parameters).length
+        ? Object.entries(t.parameters).map(([k,v]) => `${esc(k)}=${esc(v)}`).join(', ') : '';
+      const ran = t.allowed;
+      return `<tr class="${flagged?'flagged':''}">
+        <td class="seq">${t.seq}</td>
+        <td class="time">${timeago(t.ts)}</td>
+        <td><div class="action-name">${esc(t.action)}</div>${sub?`<div class="action-sub">${sub}</div>`:''}</td>
+        <td><span class="badge ${t.decision}">${t.decision.replace('_',' ')}</span></td>
+        <td><span class="outcome ${ran?'ran':'stopped'}">${ran?'ran':'stopped'}<small>${esc(t.mode)}</small></span></td>
+        <td class="reason">${esc(t.reason)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderApprovals(approvals){
+    const box = $('#approvals');
+    $('#appr-count').textContent = approvals.length ? approvals.length + ' pending' : '';
+    if (!approvals.length){
+      box.innerHTML = `<div class="empty">No pending approvals.<br><span style="font-size:12px">Tip: switch to <b>Enforce</b> and click “Transfer €5,000”.</span></div>`;
+      return;
+    }
+    box.innerHTML = approvals.map(a => `
+      <div class="appr">
+        <h3>${esc(a.action)} — ${esc(a.parameters.amount ?? '')} ${esc(a.parameters.currency ?? '')}</h3>
+        <div class="why">${esc(a.reason)}</div>
+        <div class="row">
+          <button class="approve" onclick="resolve('${a.approval_id}','approve')">Approve</button>
+          <button class="reject" onclick="resolve('${a.approval_id}','reject')">Reject</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function renderPolicies(p){
+    $('#pol-mode').textContent = 'default: ' + p.mode;
+    const detail = pol => {
+      if (pol.type==='spend_limit') return `over ${pol.limit} per ${pol.window} → ${pol.on_exceed}`;
+      if (pol.type==='rate_limit') return `${pol.max_actions} per ${pol.window} → ${pol.on_exceed}`;
+      if (pol.type==='deny_list') return 'never: ' + (pol.tools||[]).join(', ');
+      if (pol.type==='allow_list') return 'only: ' + (pol.tools||[]).join(', ');
+      return pol.description || '';
+    };
+    $('#policies').innerHTML = p.policies.map(pol => `
+      <div class="pol">
+        <span class="ptype">${esc(pol.type)}</span>
+        <div><div class="pid">${esc(pol.id)}</div><div class="pdesc">${esc(detail(pol))}</div></div>
+      </div>`).join('');
+  }
+
+  async function refresh(){
+    try {
+      const [health, traces, approvals, verify, policies] = await Promise.all([
+        api('/health'), api('/traces?limit=200'),
+        api('/approvals?status=pending'), api('/audit/verify'), api('/policies')
+      ]);
+      renderHeader(health, verify);
+      renderStats(traces, approvals);
+      renderActivity(traces);
+      renderApprovals(approvals);
+      renderPolicies(policies);
+      const cp = $('#conn-pill'); cp.className = 'pill ok'; cp.innerHTML = '<span class="dot live"></span> live';
+    } catch (e) {
+      const cp = $('#conn-pill'); cp.className = 'pill bad'; cp.innerHTML = '<span class="dot"></span> disconnected';
+    }
+  }
+
+  setMode('shadow');
+  refresh();
+  setInterval(refresh, 2500);
+</script>
+</body>
+</html>

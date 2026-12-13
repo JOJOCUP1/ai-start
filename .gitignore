@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases / state
+*.db
+*.sqlite
+*.sqlite3
+atr.db
+
+# Env
+.env
+.env.local
+
+# Node / dashboard
+node_modules/
+.next/
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor / harness
+.claude/settings.local.json
+
+# Local configuration and caches
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.pfx
+*.key
+*.jks
+*.db
+*.sqlite*
+node_modules/
+.venv/
+__pycache__/
+*.log

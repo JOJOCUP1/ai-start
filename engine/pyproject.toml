@@ -1,0 +1,30 @@
+[project]
+name = "atr-engine"
+version = "0.1.0"
+description = "Agent Trust Runtime — policy engine, intent checking, and tamper-evident audit (M1)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+    "pydantic>=2.6",
+    "sqlalchemy>=2.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+redis = ["redis>=5.0"]
+postgres = ["psycopg[binary]>=3.1"]
+serve = ["uvicorn[standard]>=0.27"]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[project.scripts]
+atr-engine = "atr_engine.main:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["atr_engine*"]

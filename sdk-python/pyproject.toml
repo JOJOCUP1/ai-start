@@ -1,0 +1,22 @@
+[project]
+name = "atr-sdk"
+version = "0.1.0"
+description = "Agent Trust Runtime — Python SDK (interceptor that wraps agent tool calls)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# Tests run the engine in-process via FastAPI's TestClient, so they need the
+# engine + fastapi installed in the same environment.
+dev = ["pytest>=8.0", "fastapi>=0.110"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["atr_sdk*"]
